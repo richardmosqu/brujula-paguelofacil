@@ -15,5 +15,6 @@ public record LeadHistoryEntry(
         String elegibilidad,
         LocalDateTime fecha,
         String origen,        // Manual | Link
+        String url,           // URL normalizada (solo Link); sirve de clave de caché
         Object resultado) {
 }

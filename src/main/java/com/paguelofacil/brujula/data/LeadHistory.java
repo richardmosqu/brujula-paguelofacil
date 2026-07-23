@@ -27,16 +27,34 @@ public class LeadHistory {
 
     public LeadHistoryEntry addManual(LeadInput in, LeadAnalysis a) {
         String elig = a.eligibility() != null ? a.eligibility().estado() : "";
-        return add(in.nombreComercio(), in.rubro(), in.canal(), elig, "Manual", a);
+        return add(in.nombreComercio(), in.rubro(), in.canal(), elig, "Manual", null, a);
     }
 
-    public LeadHistoryEntry addLink(JsonNode a) {
+    public LeadHistoryEntry addLink(JsonNode a, String url) {
         return add(txt(a, "nombreComercio"), txt(a, "rubro"), txt(a, "canal"),
-                a.path("elegibilidad").path("estado").asText(""), "Link", a);
+                a.path("elegibilidad").path("estado").asText(""), "Link", normalize(url), a);
+    }
+
+    /** Resultado en caché para una URL ya analizada (o null si no existe). */
+    public LeadHistoryEntry findLinkByUrl(String url) {
+        String key = normalize(url);
+        if (key.isBlank()) return null;
+        return entries.stream()
+                .filter(e -> "Link".equals(e.origen()) && key.equals(e.url()))
+                .findFirst().orElse(null);
+    }
+
+    /** Clave de caché: minúsculas, sin espacios, sin esquema, sin "www." ni "/" final. */
+    public static String normalize(String url) {
+        if (url == null) return "";
+        String u = url.trim().toLowerCase();
+        u = u.replaceFirst("^https?://", "").replaceFirst("^www\\.", "");
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        return u;
     }
 
     private LeadHistoryEntry add(String nombre, String rubro, String canal,
-                                 String elig, String origen, Object resultado) {
+                                 String elig, String origen, String url, Object resultado) {
         LeadHistoryEntry e = new LeadHistoryEntry(
                 "H-" + seq.incrementAndGet(),
                 blankOr(nombre, "Comercio sin nombre"),
@@ -45,6 +63,7 @@ public class LeadHistory {
                 blankOr(elig, "—"),
                 LocalDateTime.now().withNano(0),
                 origen,
+                url,
                 resultado);
         entries.add(0, e);
         return e;

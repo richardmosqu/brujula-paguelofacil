@@ -141,7 +141,7 @@ public class LinkAnalysisService {
                 msg = mapper.readTree(res.body()).path("error").path("message").asText("");
             } catch (Exception ignored) { /* body no-JSON */ }
             if (res.statusCode() == 429) {
-                throw new AnalysisException("Alcanzaste el límite de uso del plan gratuito de Gemini (429). "
+                throw new RateLimitException("Alcanzaste el límite de uso del plan gratuito de Gemini (429). "
                         + "Espera un momento y reintenta; si persiste, prueba otro modelo con GEMINI_MODEL "
                         + "(p. ej. gemini-2.0-flash-lite) o revisa tu cuota en Google AI Studio.");
             }

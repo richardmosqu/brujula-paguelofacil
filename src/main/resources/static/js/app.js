@@ -100,22 +100,23 @@
   }
 
   // ---------- analizar por link (Gemini) ----------
-  async function onAnalyzeLink(ev) {
-    ev.preventDefault();
+  async function onAnalyzeLink(ev, force = false) {
+    if (ev) ev.preventDefault();
     const url = $("#f-url").value.trim();
     if (!url) { $("#f-url").focus(); return; }
     const btn = $("#link-submit"), prev = btn.textContent;
-    btn.disabled = true; btn.textContent = "Analizando…";
+    btn.disabled = true; btn.textContent = force ? "Volviendo a analizar…" : "Analizando…";
     $("#link-results").innerHTML = `<div class="analyzing card"><span class="spinner"></span>
-      <p>Leyendo el sitio y consultando la IA… puede tardar unos segundos.</p></div>`;
+      <p>${force ? "Consultando la IA de nuevo…" : "Leyendo el sitio y consultando la IA… puede tardar unos segundos."}</p></div>`;
     try {
       const r = await api("/api/analyze-link", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, force }),
       });
       if (!r.ok) {
         $("#link-results").innerHTML = `<div class="card error-card">${esc(r.error || "No pudimos analizar el sitio.")}</div>`;
       } else {
-        renderLinkResults(r.analysis, $("#link-results"));
+        renderLinkResults(r.analysis, $("#link-results"), { fromCache: r.fromCache, reanalyze: true });
+        if (!r.fromCache) loadHistory();
       }
     } catch (e) {
       $("#link-results").innerHTML = '<div class="card error-card">No pudimos completar el análisis. Inténtalo de nuevo.</div>';
@@ -126,13 +127,21 @@
 
   const pgField = (k, v) => `<div class="pg-field"><span class="pg-k">${esc(k)}</span><span class="pg-v">${esc(v || "—")}</span></div>`;
 
-  function renderLinkResults(a, container) {
+  function renderLinkResults(a, container, opts) {
     a = a || {};
+    opts = opts || {};
     const el = a.elegibilidad || {}, m = eligMeta(el.estado);
     const port = a.portafolioPF || [], est = a.estrategiaAfiliacion || {};
     const prod = a.productosServicios || [];
+    const cacheNote = opts.fromCache
+      ? `<span class="cache-note" title="Se reutilizó un análisis previo; no se consumió cuota de la IA.">Resultado guardado</span>`
+      : "";
+    const reanalyze = opts.reanalyze
+      ? `<button type="button" id="link-reanalyze" class="btn-ghost sm">Volver a analizar</button>`
+      : "";
     container.innerHTML = `
-      <div class="result-lead-head"><h2>${esc(a.nombreComercio || "Comercio")}</h2><span class="origin-badge link">Analizado por link</span></div>
+      <div class="result-lead-head"><h2>${esc(a.nombreComercio || "Comercio")}</h2>
+        <span class="origin-badge link">Analizado por link</span>${cacheNote}${reanalyze}</div>
       <div class="card result-block">
         <div class="block-label">Perfil del comercio</div>
         <div class="profile-grid">
@@ -168,6 +177,8 @@
         ${(est.siguientesPasos && est.siguientesPasos.length) ? `<div class="next-steps"><h4>Siguientes pasos</h4>
           <ol>${est.siguientesPasos.map((p) => `<li>${esc(p)}</li>`).join("")}</ol></div>` : ""}
       </div>`;
+    const re = container.querySelector("#link-reanalyze");
+    if (re) re.addEventListener("click", () => onAnalyzeLink(null, true));
   }
 
   // ---------- historial ----------
